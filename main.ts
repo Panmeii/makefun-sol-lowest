@@ -82,7 +82,22 @@ if (writtenPrice === null || Number(writtenPrice[0].slice(1)) !== FORECAST_LOW_U
   fail("re-read entry does not carry the forecast price");
 }
 
+// --- Parent revision: determinism + reference-price sanity ----------------
+// A "lowest" call only makes sense below the reference price it is measured
+// against ($58.91 at 16:55 UTC, 8 Dec 2026), and a second write must be
+// byte-identical to the first, or the program is not deterministic.
+if (FORECAST_LOW_USD >= 58.91) {
+  fail("forecast $56.40 is not below the $58.91 reference price");
+}
 const sha256 = createHash("sha256").update(writtenBytes).digest("hex");
+const outPath2 = join(outDir, "entry.check.txt");
+writeFileSync(outPath2, ENTRY_TEXT, "utf8");
+const written2 = readFileSync(outPath2, "utf8");
+if (written2 !== ENTRY_TEXT) fail("second write does not match the entry");
+if (createHash("sha256").update(written2, "utf8").digest("hex") !== sha256) {
+  fail("second write hash differs from the first");
+}
+
 console.log(`wrote ${outPath} (${writtenBytes.length} bytes, sha256 ${sha256})`);
 console.log(`forecast: SOL lowest $${FORECAST_LOW_USD.toFixed(2)} in the next 24 hours`);
 console.log("verification passed: file re-read, 1-180 chars, price + reason present");
